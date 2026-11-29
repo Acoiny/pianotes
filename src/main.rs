@@ -38,7 +38,11 @@ fn main() -> io::Result<()> {
         Notecolors::default()
     };
 
-    ratatui::run(|term| piano::Piano::new(colors, args.ticks).run(term))
+    ratatui::run(|term| -> io::Result<()> {
+        piano::Piano::new(colors, args.ticks)
+            .run(term)
+            .map_err(|err| io::Error::new(io::ErrorKind::Other, err))
+    })
 }
 
 fn print_controls() {

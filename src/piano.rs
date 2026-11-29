@@ -1,8 +1,7 @@
 use std::error::Error;
-use std::io::{self, ErrorKind};
 use std::time::Duration;
 
-use midir::{Ignore, MidiInput, MidiInputPort};
+use midir::{Ignore, MidiIO, MidiInput, MidiOutput, MidiOutputPort};
 
 use crossterm::event::{self, KeyCode, KeyModifiers};
 use ratatui::prelude::Color;
@@ -37,24 +36,29 @@ impl Piano {
         }
     }
 
-    pub fn run(&mut self, term: &mut DefaultTerminal) -> io::Result<()> {
+    pub fn run(&mut self, term: &mut DefaultTerminal) -> Result<(), Box<dyn Error + Send + Sync>> {
         let mut height = 0;
 
-        let res = self.setup_midi(term);
+        // setup input
+        let mut midi_in = MidiInput::new("pianotes")?;
+        midi_in.ignore(Ignore::None);
 
-        if let Err(err) = res {
-            return Err(io::Error::new(ErrorKind::Other, format!("{}", err)));
-        }
+        let port_in = Self::setup_midi(&midi_in, term, "input")?;
 
-        let (midi, port) = res.unwrap();
+        // setup output
+        let midi_out = MidiOutput::new("pianotes-out")?;
+        let port_out = Self::setup_midi(&midi_out, term, "output")?;
+
+        let mut conn_out = midi_out.connect(&port_out, "pianotes-passthrough").unwrap();
 
         let (tx, rx) = std::sync::mpsc::channel();
 
-        let _connection = midi
+        let _connection = midi_in
             .connect(
-                &port,
+                &port_in,
                 "pianote-midi-input",
                 move |_, message, _| {
+                    conn_out.send(message).unwrap();
                     tx.send(message.to_vec()).unwrap(); // TODO: don't unwrap? idk, crash should be fine here
                 },
                 (),
@@ -143,16 +147,14 @@ impl Piano {
     }
 
     // Set up the midi device and prompt the user for a midi port, if multiple are visible
-    fn setup_midi(
-        &self,
+    fn setup_midi<M: MidiIO>(
+        midi_io: &M,
         term: &mut DefaultTerminal,
-    ) -> Result<(MidiInput, MidiInputPort), Box<dyn Error>> {
-        let mut midi_in = MidiInput::new("pianotes")?;
-        midi_in.ignore(Ignore::None);
+        desc: &str,
+    ) -> Result<M::Port, Box<dyn Error + Send + Sync>> {
+        let ports = midi_io.ports();
 
-        let ports = midi_in.ports();
-
-        let in_port = match ports.len() {
+        let port = match ports.len() {
             0 => return Err("No midi device found!".into()),
             1 => &ports[0],
             _ => {
@@ -160,11 +162,11 @@ impl Piano {
 
                 loop {
                     term.draw(|frame| {
-                        let mut lines = vec![Line::from("Select a device:")];
+                        let mut lines = vec![Line::from(format!("Select a {} device:", desc))];
 
                         for (i, p) in ports.iter().enumerate() {
                             lines.push(
-                                Line::from(format!("{}: {}", i, midi_in.port_name(p).unwrap()))
+                                Line::from(format!("{}: {}", i, midi_io.port_name(p).unwrap()))
                                     // set different color, if this is currently selected
                                     .style(Style::default().fg(if i == selected as usize {
                                         Color::Cyan
@@ -209,7 +211,7 @@ impl Piano {
             }
         };
 
-        Ok((midi_in, in_port.clone()))
+        Ok(port.clone())
     }
 
     pub fn is_accidental(key: u16) -> bool {
