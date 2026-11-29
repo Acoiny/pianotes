@@ -20,17 +20,20 @@ pub struct Piano {
     keyboard: Keyboard,
     pianoroll: Keyroll,
     exit: bool,
+
+    sleep_time_ms: u64,
 }
 
 // height of the piano in terminal lines
 const PIANO_HEIGHT: u16 = 5;
 
 impl Piano {
-    pub fn new(colors: Notecolors) -> Self {
+    pub fn new(colors: Notecolors, fps: Option<u8>) -> Self {
         Self {
             keyboard: Keyboard::new(colors),
             pianoroll: Keyroll::new(colors),
             exit: false,
+            sleep_time_ms: (1.0 / (fps.unwrap_or(30) as f64) * 1000.0) as u64,
         }
     }
 
@@ -95,7 +98,7 @@ impl Piano {
             }
 
             // sleep for 33 milliseconds ~30 fps
-            std::thread::sleep(Duration::from_millis(33));
+            std::thread::sleep(Duration::from_millis(self.sleep_time_ms));
             self.pianoroll.update(height as i32);
 
             while let Ok(msg) = rx.try_recv() {

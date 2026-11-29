@@ -18,6 +18,10 @@ struct Args {
     /// Show controls
     #[arg(long)]
     controls: bool,
+
+    /// Set desired ticks per second (fps). Affects speed of scrolling.
+    #[arg(short, long)]
+    ticks: Option<u8>,
 }
 
 fn main() -> io::Result<()> {
@@ -34,7 +38,7 @@ fn main() -> io::Result<()> {
         Notecolors::default()
     };
 
-    ratatui::run(|term| piano::Piano::new(colors).run(term))
+    ratatui::run(|term| piano::Piano::new(colors, args.ticks).run(term))
 }
 
 fn print_controls() {
