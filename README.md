@@ -18,19 +18,25 @@ $ aplaymidi -l
 $ aplaymidi -p 14:0 music.mid
 ```
 
+If you want to be able to hear the midi-file as well, you need a separate
+program. On Arch-Linux you can simply install [vmpk](https://vmpk.sourceforge.io/)
+with `sudo pacman -S vmpk`.
+
 # TODO
-- [/] Finish midi reading
-- [x] Check actual midi messages for note on/off type
+- [x] Finish midi reading
+    - [x] Check actual midi messages for note on/off type
 - [ ] Allow reading from midi files with [midly](https://docs.rs/midly/latest/midly/)
 - [x] Color configuration via a config file
 - [ ] More GUI elements to control (e.g. recording to file)
 - [ ] option, to pass midi through
+    - maybe unneeded, as the other device/program can simply listen to the same midi port
 - [ ] save to midi file (also midly)
-- [ ] Color pressed keys on the keyboard as well
+- [/] Color pressed keys on the keyboard as well
+    - [ ] Add color to bottom of accidentals
 
 ## Cli flags
 What cli flags should pianotes support?
 - colors
     - color config file for reading from
-- passthrough
-    - to pass midi to output after receiving it
+<!-- - passthrough -->
+<!--     - to pass midi to output after receiving it -->
