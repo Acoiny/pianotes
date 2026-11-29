@@ -41,7 +41,7 @@ fn main() -> io::Result<()> {
     ratatui::run(|term| -> io::Result<()> {
         piano::Piano::new(colors, args.ticks)
             .run(term)
-            .map_err(|err| io::Error::new(io::ErrorKind::Other, err))
+            .map_err(|err| io::Error::new(io::ErrorKind::Other, err.to_string()))
     })
 }
 

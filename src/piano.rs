@@ -49,6 +49,11 @@ impl Piano {
         let midi_out = MidiOutput::new("pianotes-out")?;
         let port_out = Self::setup_midi(&midi_out, term, "output")?;
 
+        // catch ports being equal, and abort early
+        if port_in.id() == port_out.id() {
+            return Err("Output port must not be equal to input port!".into());
+        }
+
         let mut conn_out = midi_out.connect(&port_out, "pianotes-passthrough").unwrap();
 
         let (tx, rx) = std::sync::mpsc::channel();
