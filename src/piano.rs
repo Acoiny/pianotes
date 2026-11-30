@@ -118,7 +118,7 @@ impl Piano {
                 // check event type
                 match msg {
                     MidiMessage::NoteOn { key, vel } => {
-                        let key = key.as_int() as u16;
+                        let key = key.as_int() as u16 - 21; // subtract 21, to get key on piano
                         if vel > 0 {
                             self.press_key(key);
                         } else {
@@ -126,7 +126,7 @@ impl Piano {
                         }
                     }
                     MidiMessage::NoteOff { key, vel: _ } => {
-                        let key = key.as_int() as u16;
+                        let key = key.as_int() as u16 - 21; // subtract 21, to get key on piano
                         self.release_key(key);
                     }
                     _ => {}
