@@ -1,8 +1,10 @@
 use std::error::Error;
 use std::io::{self, ErrorKind};
 use std::time::Duration;
+use std::u16;
 
 use midir::{Ignore, MidiInput, MidiInputPort};
+use midly::{MidiMessage, live::LiveEvent};
 
 use crossterm::event::{self, KeyCode, KeyModifiers};
 use ratatui::prelude::Color;
@@ -55,7 +57,7 @@ impl Piano {
                 &port,
                 "pianote-midi-input",
                 move |_, message, _| {
-                    tx.send(message.to_vec()).unwrap(); // TODO: don't unwrap? idk, crash should be fine here
+                    tx.send(message.to_owned()).unwrap(); // TODO: don't unwrap? idk, crash should be fine here
                 },
                 (),
             )
@@ -97,33 +99,36 @@ impl Piano {
                 }
             }
 
-            // sleep for 33 milliseconds ~30 fps
+            // sleep for given duration (default 33ms ~30 FPS)
             std::thread::sleep(Duration::from_millis(self.sleep_time_ms));
             self.pianoroll.update(height as i32);
 
             while let Ok(msg) = rx.try_recv() {
-                // check message type
-                // we just assume that no messages are malformed, which should
-                // be a reasonable approach. midir is responsible for that :P
-                match (msg[0] & 0xf0) >> 4 {
-                    // note off
-                    0b1000 => {
-                        let note = msg[1] - 21; // note must be on piano
+                // parse event
+                let ev = LiveEvent::parse(msg.as_slice())
+                    .map_err(|err| io::Error::new(ErrorKind::Other, err))?;
 
-                        self.release_key(note as u16);
-                    }
-                    // note on
-                    0b1001 => {
-                        let note = msg[1] - 21; // note must be on piano
-                        let vel = msg[2];
-
-                        if vel == 0 {
-                            self.release_key(note as u16);
-                        } else {
-                            self.press_key(note as u16);
+                // check event type
+                match ev {
+                    // for now only handle midi events
+                    LiveEvent::Midi {
+                        channel: _,
+                        message,
+                    } => match message {
+                        MidiMessage::NoteOn { key, vel } => {
+                            let key = key.as_int() as u16;
+                            if vel > 0 {
+                                self.press_key(key);
+                            } else {
+                                self.release_key(key);
+                            }
                         }
-                    }
-                    // ignore all other events for now
+                        MidiMessage::NoteOff { key, vel: _ } => {
+                            let key = key.as_int() as u16;
+                            self.release_key(key);
+                        }
+                        _ => {}
+                    },
                     _ => {}
                 }
             }
