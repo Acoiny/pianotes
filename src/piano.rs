@@ -57,7 +57,17 @@ impl Piano {
                 &port,
                 "pianote-midi-input",
                 move |_, message, _| {
-                    tx.send(message.to_owned()).unwrap(); // TODO: don't unwrap? idk, crash should be fine here
+                    let ev = LiveEvent::parse(message).unwrap();
+
+                    match ev {
+                        // only send midievent
+                        LiveEvent::Midi {
+                            channel: _,
+                            message,
+                        } => tx.send(message).unwrap(),
+                        _ => {}
+                    };
+                    // tx.send(ev.to_owned()).unwrap(); // TODO: don't unwrap? idk, crash should be fine here
                 },
                 (),
             )
@@ -103,32 +113,22 @@ impl Piano {
             std::thread::sleep(Duration::from_millis(self.sleep_time_ms));
             self.pianoroll.update(height as i32);
 
+            // receive event of type MidiMessage
             while let Ok(msg) = rx.try_recv() {
-                // parse event
-                let ev = LiveEvent::parse(msg.as_slice())
-                    .map_err(|err| io::Error::new(ErrorKind::Other, err))?;
-
                 // check event type
-                match ev {
-                    // for now only handle midi events
-                    LiveEvent::Midi {
-                        channel: _,
-                        message,
-                    } => match message {
-                        MidiMessage::NoteOn { key, vel } => {
-                            let key = key.as_int() as u16;
-                            if vel > 0 {
-                                self.press_key(key);
-                            } else {
-                                self.release_key(key);
-                            }
-                        }
-                        MidiMessage::NoteOff { key, vel: _ } => {
-                            let key = key.as_int() as u16;
+                match msg {
+                    MidiMessage::NoteOn { key, vel } => {
+                        let key = key.as_int() as u16;
+                        if vel > 0 {
+                            self.press_key(key);
+                        } else {
                             self.release_key(key);
                         }
-                        _ => {}
-                    },
+                    }
+                    MidiMessage::NoteOff { key, vel: _ } => {
+                        let key = key.as_int() as u16;
+                        self.release_key(key);
+                    }
                     _ => {}
                 }
             }
