@@ -1,6 +1,6 @@
 [keys]
-    natural = 0xabcdef
-    accidental = 0xceefac
+    natural = 0x3d90e2
+    accidental = 0x84d138
 [roll]
     natural = 0xabcdef
     accidental = 0xceefac
